@@ -52,4 +52,5 @@ licenses/*
 .virtual_documents
 /libsodium-*
 /zeromq-*
+/vsock.zip
 *.tar.gz
