@@ -84,7 +84,7 @@ export CXXFLAGS="-Wno-error ${CXXFLAGS:-}"
 
 ./autogen.sh
 ./configure --prefix="$PREFIX" --disable-perf --without-docs --enable-curve --with-libsodium --disable-drafts --disable-libsodium_randombytes_close
-make -j4
+make -j$(nproc)
 make install
 
 #which ldconfig && ldconfig || true
