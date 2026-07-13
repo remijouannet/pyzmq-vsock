@@ -54,3 +54,4 @@ licenses/*
 /zeromq-*
 /vsock.zip
 *.tar.gz
+uv.lock
