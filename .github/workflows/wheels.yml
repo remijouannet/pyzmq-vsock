@@ -21,6 +21,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
   PYTHONUNBUFFERED: "1"
   # CIBW_PRERELEASE_PYTHONS: "1"
@@ -30,13 +33,14 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v6
+        with:
+          persist-credentials: false
 
       - name: setup python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
         with:
           python-version: "3.11"
-          cache: pip
 
       - name: install dependencies
         run: |
@@ -47,7 +51,7 @@ jobs:
         run: |
           python -m build --sdist .
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: sdist
           path: "dist/*.tar.gz"
@@ -114,6 +118,13 @@ jobs:
           #     build: "cp31*-manylinux* pp39-manylinux*"
           #     manylinux_x86_64_image: manylinux_2_28
 
+          - name: manylinux-riscv64
+            cibw:
+              arch: riscv64
+              # this build is emulated, limit to the stable-abi build on 3.12 (works on 3.13+)
+              # because it costs way more per wheel
+              build: "cp312*manylinux*"
+
           - name: musllinux
             cibw:
               arch: auto,auto32
@@ -154,12 +165,14 @@ jobs:
               arch: ARM64
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v6
+        with:
+          persist-credentials: false
 
       - name: setup python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
         with:
-          python-version: "3.11"
+          python-version: "3.13"
           architecture: ${{ matrix.architecture }}
 
       - name: locate windows-arm vcredist
@@ -180,6 +193,12 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Set up QEMU
+        if: matrix.name == 'manylinux-riscv64'
+        uses: docker/setup-qemu-action@06116385d9baf250c9f4dcb4858b16962ea869c3 # v4.1.0
+        with:
+          platforms: riscv64
+
       - name: install dependencies
         run: |
           pip install --upgrade setuptools pip wheel
@@ -197,7 +216,7 @@ jobs:
         run: |
           python -m cibuildwheel .
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: wheels-${{ matrix.name }}
           path: "wheelhouse/*"
@@ -214,24 +233,31 @@ jobs:
         # strip leading `v` from tag, since it's not part of the version
         # see https://github.com/orgs/community/discussions/26625 for substring feature request
         run: |
-          echo "${{ github.ref_name }}" | sed s@^v@v=@ >> "${GITHUB_OUTPUT}"
+          echo "${GITHUB_REF_NAME}" | sed s@^v@v=@ >> "${GITHUB_OUTPUT}"
 
-      - uses: ncipollo/release-action@v1
-        with:
-          # mark as prerelease if it looks like one
-          prerelease: ${{ contains(github.ref_name, 'a') || contains(github.ref_name, 'b') || contains(github.ref_name, 'rc') }}
-          # link to release notes, PyPI
-          body: |
-            See [release notes][], or [pyzmq on PyPI][].
+      - run: |
+          ARGS=""
+          case "$VERSION" in
+            *a*|*b*|*rc*)
+              ARGS="--prerelease"
+              ;;
+          esac
 
-            Install with:
+          cat <<EOF | gh release create --repo $GITHUB_REPOSITORY $ARGS --verify-tag ${GITHUB_REF_NAME} --notes-file=-
+          See [release notes][], or [pyzmq on PyPI][].
 
-            ```
-            pip install 'pyzmq==${{ steps.version.outputs.v }}'
-            ```
+          Install with:
 
-            [release notes]: https://pyzmq.readthedocs.io/en/latest/changelog.html
-            [pyzmq on PyPI]: https://pypi.org/project/pyzmq/${{ steps.version.outputs.v }}/
+          \`\`\`
+          pip install 'pyzmq==${VERSION}'
+          \`\`\`
+
+          [release notes]: https://pyzmq.readthedocs.io/en/latest/changelog.html
+          [pyzmq on PyPI]: https://pypi.org/project/pyzmq/${VERSION}/
+          EOF
+        env:
+          VERSION: "${{ steps.version.outputs.v }}"
+          GH_TOKEN: "${{ github.token }}"
 
   list-wheels:
     runs-on: ubuntu-22.04
@@ -239,8 +265,10 @@ jobs:
       - sdist
       - wheel
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v7
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           path: dist
           merge-multiple: true
@@ -259,9 +287,9 @@ jobs:
       - sdist
       - wheel
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           path: dist
           merge-multiple: true
       - name: Publish wheels to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@cef221092ed1bacb1cc03d23a2d87d1d172e277b # release/v1
