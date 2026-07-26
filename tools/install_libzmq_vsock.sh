@@ -57,7 +57,7 @@ export LDFLAGS="${LDFLAGS} -Wl,-rpath,$PREFIX/lib"
 curl -L -O "https://github.com/jedisct1/libsodium/releases/download/${LIBSODIUM_VERSION}-RELEASE/libsodium-${LIBSODIUM_VERSION}.tar.gz"
 
 #curl -L -O "https://github.com/zeromq/libzmq/releases/download/v${LIBZMQ_VERSION}/zeromq-${LIBZMQ_VERSION}.tar.gz"
-COMMIT="ba63f0372701751f5435dbfbdaf23ab3dc1ae320"
+COMMIT="46493370217ac135246617fa2f6ac819d8b61bfc"
 curl -L -O "https://github.com/zeromq/libzmq/archive/$COMMIT/master.zip"
 
 tar -xzf libsodium-${LIBSODIUM_VERSION}.tar.gz
